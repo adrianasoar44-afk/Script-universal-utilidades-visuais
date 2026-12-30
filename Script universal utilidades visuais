@@ -1,0 +1,140 @@
+
+-- BLACK 3D PANEL V3
+-- PAINEL AUTOMÁTICO
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local character = player.Character or player.CharacterAdded:Wait()
+local humanoid = character:WaitForChild("Humanoid")
+local root = character:WaitForChild("HumanoidRootPart")
+
+-- CONFIGURAÇÕES
+local BLOCO = Vector3.new(1.1, 1.1, 1.1)
+local PAINEL = Vector3.new(2.6, 2.8, 0.12)
+
+local COSTAS = Vector3.new(0, 0, 1.3)
+local FRENTE = Vector3.new(0, 0.3, -3)
+
+local VELOCIDADE = 0.65
+local parado = true
+local animando = false
+
+-- CRIAR BLOCO
+local painel = Instance.new("Part")
+painel.Name = "Black3DPanel"
+painel.Size = BLOCO
+painel.Color = Color3.new(0, 0, 0)
+painel.Material = Enum.Material.SmoothPlastic
+painel.Anchored = true
+painel.CanCollide = false
+painel.Parent = workspace
+
+local function posicao(offset)
+    return root.CFrame * CFrame.new(offset)
+end
+
+painel.CFrame = posicao(COSTAS)
+
+-- ANIMAÇÃO
+local function tween(objeto, propriedades, tempo)
+    local animacao = TweenService:Create(
+        objeto,
+        TweenInfo.new(
+            tempo,
+            Enum.EasingStyle.Quad,
+            Enum.EasingDirection.InOut
+        ),
+        propriedades
+    )
+
+    animacao:Play()
+    animacao.Completed:Wait()
+end
+
+-- ABRIR UI
+local function abrir()
+    if animando then return end
+    animando = true
+
+    -- Mini órbita
+    local pontos = {
+        Vector3.new(1.2, 0.2, 0.7),
+        Vector3.new(1.5, 0.3, -0.5),
+        Vector3.new(0.8, 0.3, -1.8),
+        FRENTE
+    }
+
+    for _, ponto in ipairs(pontos) do
+        tween(painel, {
+            CFrame = posicao(ponto)
+        }, 0.2)
+    end
+
+    -- Esticar e formar painel
+    tween(painel, {
+        Size = PAINEL
+    }, 0.65)
+
+    animando = false
+end
+
+-- RECOLHER
+local function recolher()
+    if animando then return end
+    animando = true
+
+    -- Encolher
+    tween(painel, {
+        Size = BLOCO
+    }, 0.4)
+
+    -- Voltar às costas
+    tween(painel, {
+        CFrame = posicao(COSTAS)
+    }, 0.5)
+
+    animando = false
+end
+
+-- ACOMPANHAMENTO
+RunService:BindToRenderStep(
+    "Black3DPanelFollow",
+    Enum.RenderPriority.Last.Value,
+    function()
+        if not root.Parent or not painel.Parent then
+            return
+        end
+
+        if not animando then
+            local alvo = parado and FRENTE or COSTAS
+            painel.CFrame = posicao(alvo)
+        end
+    end
+)
+
+-- DETECTAR MOVIMENTO
+local ultimoEstado = parado
+
+RunService.Heartbeat:Connect(function()
+    if not root.Parent then return end
+
+    local velocidade = humanoid.MoveDirection.Magnitude
+    parado = velocidade < 0.05
+
+    if parado ~= ultimoEstado and not animando then
+        ultimoEstado = parado
+
+        if parado then
+            task.spawn(abrir)
+        else
+            task.spawn(recolher)
+        end
+    end
+end)
+
+-- ABRIR INICIALMENTE
+task.spawn(abrir)
+
